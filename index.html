@@ -242,12 +242,31 @@ function freshS(){
     pauseDays: 14, pause: {}, contribReserveShare: 50, journal: [], nextId: 5, pend: 0, skipRebDrawdown: true
   };
 }
-function applyState(d){ S = Object.assign(freshS(), d || {}); }
+function applyState(d){
+  S = Object.assign(freshS(), d || {});
+  if(!Array.isArray(S.funds)) S.funds = [];
+  if(!Array.isArray(S.triggers) || !S.triggers.length) S.triggers = [{dd:-10,q:10},{dd:-20,q:20},{dd:-30,q:30},{dd:-50,q:40}];
+  if(!S.pause) S.pause = {};
+  if(!Array.isArray(S.journal)) S.journal = [];
+  S.pend = S.pend || 0;
+}
 function load(){
   try{
     let raw = localStorage.getItem(KEY);
-    if(!raw){ raw = localStorage.getItem('pf_v14'); if(raw) applyState(migrateOld(JSON.parse(raw))); }
-    else { const d = JSON.parse(raw); if(d && d.funds) applyState(d); }
+    if(raw){ const d = JSON.parse(raw); if(d && d.funds) applyState(d); }
+    else { raw = localStorage.getItem('pf_v14'); if(raw) applyState(migrateOld(JSON.parse(raw))); }
+    if(Array.isArray(S.funds) && S.funds.length === 0){
+      const bk = localStorage.getItem('pf_backup');
+      if(bk){
+        const b = JSON.parse(bk);
+        if(b && Array.isArray(b.funds) && b.funds.length){
+          S = Object.assign(freshS(), b);
+          if(!S.pause) S.pause = {};
+          if(!Array.isArray(S.journal)) S.journal = [];
+          S.pend = S.pend || 0;
+        }
+      }
+    }
   }catch(e){}
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
@@ -281,7 +300,7 @@ function closeCycleIfRecovered(f){
   return false;
 }
 function paused(f){ const p = S.pause[f.id]; return p? (new Date() < new Date(p)) : false; }
-function trigList(f){ return (f.trig && f.trig.length)? f.trig : S.triggers; }
+function trigList(f){ return (f.trig && f.trig.length)? f.trig : (Array.isArray(S.triggers) && S.triggers.length? S.triggers : [{dd:-10, q:0}]); }
 function cumShare(f){ const dd = drawdown(f)*100; let s = 0; for(const t of trigList(f)){ if(dd <= t.dd + EPS) s += t.q; } return s; }
 function quotaRub(f){ return (f.quota||0)/100 * poolRub(); }
 function fullShare(f){ let s = 0; for(const t of trigList(f)) s += (t.q||0); return s; }
@@ -971,16 +990,23 @@ document.getElementById('expBtn').addEventListener('click', function(){
   toast('Экспорт готов — файл в загрузках');
 });
 document.getElementById('impFile').addEventListener('change', function(e){
-  const file = e.target.files[0]; if(!file) return;
+  const file = e.target.files[0]; e.target.value = '';
+  if(!file) return;
   const rd = new FileReader();
   rd.onload = function(){
     try{
       const d = JSON.parse(rd.result);
-      if(!d || !d.funds) throw new Error('bad');
-      applyState(d);
-      save(); renderAll(); toast('Данные импортированы');
-    }catch(err){ toast('Не удалось прочитать файл'); }
+      if(!d || !Array.isArray(d.funds)) throw new Error('bad');
+      if(!d.funds.length) throw new Error('empty');
+      try{ localStorage.setItem('pf_backup', JSON.stringify(S)); }catch(err){}
+      applyState(migrateOld(d));
+      save(); renderAll();
+      toast('Импортировано: фондов — ' + d.funds.length + (d.journal && d.journal.length? ', операций — ' + d.journal.length : '') + '. Прежние данные сохранены в резерве');
+    }catch(err){
+      toast(err && err.message === 'empty'? 'В файле нет фондов — импорт отменён, данные не тронуты' : 'Не удалось прочитать файл — это не файл экспорта');
+    }
   };
+  rd.onerror = function(){ toast('Файл не читается — попробуйте выбрать его заново'); };
   rd.readAsText(file);
 });
 window.addEventListener('resize', drawCharts);
