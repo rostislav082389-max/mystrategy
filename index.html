@@ -93,7 +93,7 @@ input[type=checkbox]{width:19px; height:19px; accent-color:var(--accent)}
 <body>
 <header id="hdr">
   <div class="hdr-top">
-    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель</span>
+    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель<span class="tag" style="background:rgba(255,255,255,.18); color:#fff">v36</span></span>
     <span id="chipDate"></span>
   </div>
   <div class="hdr-total"><span class="lbl">Стоимость портфеля</span><span id="totalBig">0 ₽</span></div>
@@ -184,6 +184,7 @@ input[type=checkbox]{width:19px; height:19px; accent-color:var(--accent)}
       <label class="f">Взнос в резерв, %<input id="sResShare" class="inp" inputmode="numeric"></label>
     </div>
     <label style="display:flex; align-items:center; gap:9px; margin-top:10px; font-size:13px; color:var(--ink)"><input type="checkbox" id="sSkipDD" style="width:18px; height:18px; accent-color:#3b6ef5"> Не докупать ребалансом фонды в просадке — их закрывают триггеры и взносы</label>
+  <label style="display:flex; align-items:center; gap:9px; margin-top:8px; font-size:13px; color:var(--ink)"><input type="checkbox" id="sLiveQuota" style="width:18px; height:18px; accent-color:#3b6ef5"> Докупать сработавшие триггеры при пополнении резерва</label>
   </div>
   <div class="card">
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Данные</h2>
@@ -239,7 +240,7 @@ function freshS(){
   return {
     funds: defaultFunds(),
     triggers: [{dd:-10,q:10},{dd:-20,q:20},{dd:-30,q:30},{dd:-50,q:40}],
-    pauseDays: 14, pause: {}, contribReserveShare: 50, journal: [], nextId: 5, pend: 0, skipRebDrawdown: true
+    pauseDays: 14, pause: {}, contribReserveShare: 50, journal: [], nextId: 5, pend: 0, skipRebDrawdown: true, liveQuota: false
   };
 }
 function applyState(d){
@@ -312,6 +313,16 @@ function refreshFired(f){
   if(f.reserve) return false;
   const cs = cumShare(f);
   const qRub = quotaRub(f);
+  if(S.liveQuota){
+    /* v36: «живая» квота — уровень отслеживает пул, как до v32 */
+    const live = Math.max(cs/100 * qRub, f.spent||0);
+    if(f.fired == null || Math.abs(live - (f.fired||0)) > EPS){
+      f.fired = live; f.lastCS = cs;
+      return true;
+    }
+    f.lastCS = cs;
+    return false;
+  }
   if(f.fired == null){
     f.fired = Math.max(cs/100 * qRub, f.spent||0);
     f.lastCS = cs;
@@ -328,6 +339,12 @@ function refreshFired(f){
 function targetRub(f){
   if(f.fired == null) return Math.max(0, quotaRub(f) * cumShare(f)/100 - (f.spent||0));
   return Math.max(0, (f.fired||0) - (f.spent||0));
+}
+/* v35: ручная правка базы/квоты/уровней перекалибровывает зафиксированную квоту */
+function recalibrateFired(f){
+  if(f.reserve) return;
+  f.lastCS = cumShare(f);
+  f.fired = Math.max(f.spent||0, quotaRub(f) * f.lastCS/100);
 }
 function badge(f){
   if(f.reserve) return '<span class="badge b-info">Резерв</span>';
@@ -719,6 +736,7 @@ function renderSettings(){
   document.getElementById('sPause').value = fmtIn(S.pauseDays);
   document.getElementById('sResShare').value = fmtIn(S.contribReserveShare);
   const ddCb = document.getElementById('sSkipDD'); if(ddCb) ddCb.checked = S.skipRebDrawdown !== false;
+  const lqCb = document.getElementById('sLiveQuota'); if(lqCb) lqCb.checked = S.liveQuota === true;
 }
 function renderFTSum(){
   const f = S.funds.find(function(x){ return x.id === FTSEL; });
@@ -813,7 +831,7 @@ document.getElementById('pbody').addEventListener('input', function(e){
       }
     }
   }
-  if(el.dataset.field === 'base'){ f.base = Math.round(v); }
+  if(el.dataset.field === 'base'){ f.base = Math.round(v); recalibrateFired(f); }
   save(); updateRow(f);
 });
 document.getElementById('pbody').addEventListener('change', function(){ save(); renderAll(); });
@@ -826,6 +844,7 @@ setSec.addEventListener('input', function(e){
     const tr = S.triggers[+di.ti]; if(!tr) return;
     if(di.field === 'tdd') tr.dd = num(el.value);
     if(di.field === 'tq') tr.q = num(el.value);
+    S.funds.forEach(function(x){ recalibrateFired(x); });
     save(); renderPortfolio(); updateHeader(); return;
   }
   if(di.fti != null){
@@ -833,13 +852,14 @@ setSec.addEventListener('input', function(e){
     const tr = f.trig && f.trig[+di.fti]; if(!tr) return;
     if(di.field === 'ftdd') tr.dd = num(el.value);
     if(di.field === 'ftq') tr.q = num(el.value);
+    recalibrateFired(f);
     save(); renderPortfolio(); updateHeader(); renderFTSum(); return;
   }
   if(di.id != null && di.field && di.field !== 'sres'){
     const f = S.funds.find(function(x){ return x.id === +di.id; }); if(!f) return;
     if(di.field === 'sname') f.name = el.value;
     if(di.field === 'sgoal') f.goal = num(el.value);
-    if(di.field === 'squota') f.quota = num(el.value);
+    if(di.field === 'squota'){ f.quota = num(el.value); recalibrateFired(f); }
     if(di.field === 'svalue' && num(el.value) > 0){
       const oldV = f.value || 0;
       f.value = num(el.value);
@@ -853,7 +873,7 @@ setSec.addEventListener('input', function(e){
         if(mp > f.base) f.base = mp;
       }
     }
-    if(di.field === 'sbase') f.base = num(el.value);
+    if(di.field === 'sbase'){ f.base = num(el.value); recalibrateFired(f); }
     save(); return;
   }
   if(el.id === 'sPause'){ S.pauseDays = num(el.value) || 14; save(); }
@@ -868,7 +888,7 @@ setSec.addEventListener('change', function(e){
     save(); renderAll(); return;
   }
   if(el.id === 'ftFund'){ FTSEL = +el.value; renderAll(); return; }
-  if(di.field || di.ti != null || di.fti != null || el.id === 'sPause' || el.id === 'sResShare' || el.id === 'sSkipDD'){ save(); renderAll(); }
+  if(di.field || di.ti != null || di.fti != null || el.id === 'sPause' || el.id === 'sResShare' || el.id === 'sSkipDD' || el.id === 'sLiveQuota'){ save(); renderAll(); }
 });
 document.addEventListener('click', function(e){
   const b = e.target.closest('[data-act]'); if(!b) return;
