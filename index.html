@@ -274,7 +274,7 @@ function isWaiting(f){ return (f.bought||0) > EPS && marketPart(f) < f.base - EP
 function closeCycleIfRecovered(f){
   if(!((f.bought||0) > EPS) || !f.base) return false;
   if(marketPart(f) >= f.base - EPS){
-    f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.base = f.value;
+    f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.base = f.value; f.fired = 0; f.lastCS = 0;
     delete S.pause[f.id];
     return true;
   }
@@ -283,12 +283,31 @@ function closeCycleIfRecovered(f){
 function paused(f){ const p = S.pause[f.id]; return p? (new Date() < new Date(p)) : false; }
 function trigList(f){ return (f.trig && f.trig.length)? f.trig : S.triggers; }
 function cumShare(f){ const dd = drawdown(f)*100; let s = 0; for(const t of trigList(f)){ if(dd <= t.dd + EPS) s += t.q; } return s; }
-function poolRub(){ let s = reserveRub(); for(const f of S.funds){ if(!f.reserve) s += (f.bought||0); } return s + (S.pend||0); }
 function quotaRub(f){ return (f.quota||0)/100 * poolRub(); }
-function targetRub(f){ return Math.max(0, quotaRub(f) * cumShare(f)/100 - (f.spent||0)); }
-function levelStatus(f){
-  const q = quotaRub(f); let cum = 0;
-  return trigList(f).map(function(t){ cum += t.q; return (f.spent||0) >= cum*q/100 - EPS; });
+function fullShare(f){ let s = 0; for(const t of trigList(f)) s += (t.q||0); return s; }
+function allLevelsFired(f){ return cumShare(f) >= fullShare(f) - EPS; }
+/* v32: квота уровней фиксируется в момент срабатывания. Пополнения резерва
+   больше не размораживают уже сработавшие уровни. */
+function refreshFired(f){
+  if(f.reserve) return false;
+  const cs = cumShare(f);
+  const qRub = quotaRub(f);
+  if(f.fired == null){
+    f.fired = Math.max(cs/100 * qRub, f.spent||0);
+    f.lastCS = cs;
+    return true;
+  }
+  f.lastCS = f.lastCS || 0;
+  if(cs > f.lastCS + EPS){
+    f.fired = (f.fired||0) + (cs - f.lastCS)/100 * qRub;
+    f.lastCS = cs;
+    return true;
+  }
+  return false;
+}
+function targetRub(f){
+  if(f.fired == null) return Math.max(0, quotaRub(f) * cumShare(f)/100 - (f.spent||0));
+  return Math.max(0, (f.fired||0) - (f.spent||0));
 }
 function badge(f){
   if(f.reserve) return '<span class="badge b-info">Резерв</span>';
@@ -334,7 +353,7 @@ function applyTrigBuy(f, amount, d){
   f.spent = (f.spent||0) + amount;
   const leftAfter = targetRub(f);
   let pauseSet = false;
-  if(!f.reserve && leftAfter <= EPS && !paused(f) && levelStatus(f).every(function(x){ return x; })){
+  if(!f.reserve && leftAfter <= EPS && allLevelsFired(f) && !paused(f)){
     const p = new Date(); p.setDate(p.getDate() + (S.pauseDays||14));
     S.pause[f.id] = p.toISOString().slice(0,10); pauseSet = true;
   }
@@ -346,7 +365,7 @@ function applyBuy(f, amount, d, countSpent, act){
   shiftValue(f, amount);
   if(!f.reserve && act !== 'topup' && act !== 'contrib') S.pend = Math.max(0, (S.pend||0) - amount);
   if(countSpent){ f.spent = (f.spent||0) + amount;
-    if(!f.reserve && !paused(f) && levelStatus(f).every(function(x){ return x; })){
+    if(!f.reserve && !paused(f) && allLevelsFired(f)){
       const p = new Date(); p.setDate(p.getDate() + (S.pauseDays||14));
       S.pause[f.id] = p.toISOString().slice(0,10);
     }
@@ -413,7 +432,12 @@ let FTSEL = null;
 let PLAN = {}, RPLAN = {}, PLAN_RES = 0;
 let CKEY = null, CSNAP = null, CREC = {};
 function renderPortfolio(){
-  for(const f of S.funds) closeCycleIfRecovered(f);
+  let firedDirty = false;
+  for(const f of S.funds){
+    if(refreshFired(f)) firedDirty = true;
+    if(closeCycleIfRecovered(f)) firedDirty = true;
+  }
+  if(firedDirty) save();
   const t = total(); let rows = '';
   for(const f of S.funds){
     const c = cap(f); const share = t>0? c/t*100 : 0; const dev = share - f.goal;
@@ -434,7 +458,8 @@ function renderPortfolio(){
   document.getElementById('ptotal').textContent = money(t);
 }
 function updateRow(f){
-  if(closeCycleIfRecovered(f)) save();
+  const rf1 = refreshFired(f);
+  if(closeCycleIfRecovered(f) || rf1) save();
   const t = total(); const c = cap(f); const share = t>0? c/t*100 : 0; const dev = share - f.goal;
   const set = function(id, txt, style){ const el = document.getElementById(id + '-' + f.id); if(el){ el.innerHTML = txt; if(style != null) el.style.color = style; } };
   set('off', f.reserve? '—' : ((marketPart(f) - f.base) >= 0? '+':'') + money(marketPart(f) - f.base), (marketPart(f) - f.base) < -EPS? 'var(--red)' : '');
@@ -832,7 +857,7 @@ document.addEventListener('click', function(e){
     const f = S.funds.find(function(x){ return x.id === +b.dataset.id; }); if(!f) return;
     const ok = confirm('Начать новый цикл по «' + f.name + '»?\n\nБаза станет равна текущей стоимости (' + fmtRub(f.value) + ' ₽), расход квоты обнулится, пауза снимется.');
     if(!ok) return;
-    f.base = f.value; f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; delete S.pause[f.id];
+    f.base = f.value; f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.fired = 0; f.lastCS = 0; delete S.pause[f.id];
     save(); renderAll(); toast('Новый цикл №' + f.cycle + ' по «' + f.name + '», база ' + fmtRub(f.value) + ' ₽');
   }
   if(act === 'recTrig'){
