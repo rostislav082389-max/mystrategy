@@ -302,6 +302,7 @@ function closeCycleIfRecovered(f){
 function paused(f){ const p = S.pause[f.id]; return p? (new Date() < new Date(p)) : false; }
 function trigList(f){ return (f.trig && f.trig.length)? f.trig : (Array.isArray(S.triggers) && S.triggers.length? S.triggers : [{dd:-10, q:0}]); }
 function cumShare(f){ const dd = drawdown(f)*100; let s = 0; for(const t of trigList(f)){ if(dd <= t.dd + EPS) s += t.q; } return s; }
+function poolRub(){ let s = reserveRub(); for(const f of S.funds){ if(!f.reserve) s += (f.bought||0); } return s + (S.pend||0); }
 function quotaRub(f){ return (f.quota||0)/100 * poolRub(); }
 function fullShare(f){ let s = 0; for(const t of trigList(f)) s += (t.q||0); return s; }
 function allLevelsFired(f){ return cumShare(f) >= fullShare(f) - EPS; }
