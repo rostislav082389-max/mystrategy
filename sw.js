@@ -1,5 +1,5 @@
-const CACHE = 'pf-v40';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'pf-v41';
+const ASSETS = ['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install', function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(ASSETS); }).then(function(){ return self.skipWaiting(); }));
 });
@@ -12,14 +12,14 @@ self.addEventListener('fetch', function(e){
   if(e.request.method !== 'GET') return;
   e.respondWith(
     caches.match(e.request).then(function(hit){
-      const fetchPromise = fetch(e.request).then(function(resp){
-        if(resp && resp.status === 200 && (e.request.url.startsWith(self.location.origin))){
-          const copy = resp.clone();
-          caches.open(CACHE).then(function(c){ c.put(e.request, copy); });
+      const net = fetch(e.request).then(function(res){
+        if(res && res.ok){
+          const cl = res.clone();
+          caches.open(CACHE).then(function(c){ c.put(e.request, cl); });
         }
-        return resp;
+        return res;
       }).catch(function(){ return hit; });
-      return hit || fetchPromise;
+      return hit || net;
     })
   );
 });

@@ -88,11 +88,12 @@ canvas{width:100%; height:220px; display:block}
 #toast.show{opacity:.96}
 .del{border:none; background:#fdecec; color:var(--red); border-radius:9px; width:32px; height:32px; font-size:14px; font-weight:700}
 input[type=checkbox]{width:19px; height:19px; accent-color:var(--accent)}
-</style></head>
+</style>
+</head>
 <body>
 <header id="hdr">
   <div class="hdr-top">
-    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель<span class="tag" style="background:rgba(255,255,255,.18); color:#fff">v40</span></span>
+    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель<span class="tag" style="background:rgba(255,255,255,.18); color:#fff">v41</span></span>
     <span id="chipDate"></span>
   </div>
   <div class="hdr-total"><span class="lbl">Стоимость портфеля</span><span id="totalBig">0 ₽</span></div>
@@ -107,7 +108,7 @@ input[type=checkbox]{width:19px; height:19px; accent-color:var(--accent)}
     <p class="hint">Вводите только стоимость фонда — всё пересчитывается сразу. База (пик стоимости в цикле) подтягивается сама при росте; кнопка ⟳ начинает новый цикл: база = текущая стоимость, расход квоты обнуляется.</p>
   </div>
   <div class="card">
-    <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4a8 8 0 1 0 8 8h-8z" fill="currentColor"/><path d="M14 3a8 8 0 0 1 7 7h-7z" fill="currentColor" opacity=".5"/></svg></span>Структура</h2>
+    <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M4 20h16M6 16v-5M11 16V7M16 16v-8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Структура</h2>
     <canvas id="pie"></canvas>
     <div id="pieLegend" class="legend"></div>
   </div>
@@ -293,7 +294,7 @@ function isWaiting(f){ return (f.bought||0) > EPS && marketPart(f) < f.base - EP
 function closeCycleIfRecovered(f){
   if(!((f.bought||0) > EPS) || !f.base) return false;
   if(marketPart(f) >= f.base - EPS){
-    f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.base = f.value; f.fired = 0; f.lastCS = 0; f.firedLv = [];
+    f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.base = f.value; f.fired = 0; f.lastCS = 0; f.firedLv = []; f.liveAdd = 0;
     delete S.pause[f.id];
     return true;
   }
@@ -312,6 +313,11 @@ function allLevelsFired(f){ return cumShare(f) >= fullShare(f) - EPS; }
    пересобираются по ИТОГОВОЙ просадке — промежуточные значения при вводе
    (посимвольный набор «9», «99», «990») больше не закрепляют максимальные
    триггеры навсегда. fresh=true — перекалибровка после правки базы/квоты/уровней. */
+/* v41: «живая» квота через дельту пула. При включении галочки фонды стартуют
+   с прежних замороженных сумм (нейтрально). Докупка растёт только от
+   ЗАПИСАННЫХ пополнений резерва: надбавка хранится в f.liveAdd и равна
+   доле сработавших уровней от прироста пула. При выключении галочки надбавка
+   стирается — предложение от пополнений исчезает. */
 function rebuildFired(f, fresh){
   const dd = drawdown(f)*100;
   const qRub = quotaRub(f);
@@ -330,35 +336,56 @@ function rebuildFired(f, fresh){
   f.fired = tot;
   return Math.abs(tot - old) > EPS;
 }
+/* v41: прирост пула добавляется всем фондам сразу, до пересчёта */
+function applyPoolGrowth(){
+  if(!S.liveQuota) return;
+  const pool = poolRub();
+  if(S.poolSnap){
+    const delta = pool - S.poolSnap.pool;
+    if(delta > EPS){
+      for(const f of S.funds){
+        if(f.reserve) continue;
+        const add = cumShare(f)/100 * (f.quota||0)/100 * delta;
+        if(add > 0) f.liveAdd = (f.liveAdd||0) + add;
+      }
+    }
+  }
+  S.poolSnap = {pool: pool};
+}
 function refreshFired(f){
   if(f.reserve) return false;
   const cs = cumShare(f);
-  const qRub = quotaRub(f);
   if(S.liveQuota){
-    if(Array.isArray(f.firedLv)) delete f.firedLv;
-    /* v37: «живая» квота — уровень отслеживает пул, как до v32 */
-    const live = Math.max(cs/100 * qRub, f.spent||0);
-    if(f.fired == null || Math.abs(live - (f.fired||0)) > EPS){
-      f.fired = live; f.lastCS = cs;
+    if(f.lastCS == null) f.lastCS = cs;
+    if(cs > f.lastCS + EPS){
+      /* новые уровни фиксируются по текущему пулу — в liveAdd */
+      f.liveAdd = (f.liveAdd||0) + (cs - f.lastCS)/100 * quotaRub(f);
+      f.lastCS = cs;
       return true;
     }
-    f.lastCS = cs;
     return false;
   }
+  if(f.liveAdd) delete f.liveAdd;
   return rebuildFired(f, false);
 }
+/* v41: в живом режиме база — замороженные уровни, надбавка liveAdd отдельно */
+function frozenSum(f){
+  if(Array.isArray(f.firedLv)) return f.firedLv.reduce(function(a,l){ return a + (l.rub||0); }, 0);
+  if(f.fired != null) return f.fired;
+  return quotaRub(f) * cumShare(f)/100;
+}
 function targetRub(f){
-  if(Array.isArray(f.firedLv)) return Math.max(0, f.firedLv.reduce(function(a,l){ return a + (l.rub||0); }, 0) - (f.spent||0));
-  if(f.fired == null) return Math.max(0, quotaRub(f) * cumShare(f)/100 - (f.spent||0));
-  return Math.max(0, (f.fired||0) - (f.spent||0));
+  const base = (S.liveQuota && f.liveAdd != null)? frozenSum(f) + (f.liveAdd||0) : frozenSum(f);
+  return Math.max(0, base - (f.spent||0));
 }
 /* v35: ручная правка базы/квоты/уровней перекалибровывает зафиксированную квоту */
 function recalibrateFired(f){
   if(f.reserve) return;
   if(S.liveQuota){
+    rebuildFired(f, true);
+    f.liveAdd = 0;
     f.lastCS = cumShare(f);
-    f.fired = Math.max(f.spent||0, quotaRub(f) * f.lastCS/100);
-    delete f.firedLv;
+    S.poolSnap = {pool: poolRub()};
     return;
   }
   rebuildFired(f, true);
@@ -413,16 +440,14 @@ function applyTrigBuy(f, amount, d){
   }
   S.journal.unshift({d: d || today(), fundId: f.id, act: 'buy', amount: amount, trig: true, sellAmount: sold, spentBefore: spentBefore, pauseBefore: pauseBefore, pauseSet: pauseSet});
 }
-/* v40: расход отложенных денег фиксируется (pendUsed) — иначе при pend меньше
-   суммы покупки остаток терялся, а откат возвращал лишнее */
 function applyBuy(f, amount, d, countSpent, act){
   amount = Math.round(amount);
   if(!(amount > 0)) return;
   shiftValue(f, amount);
   let pendUsed = 0;
-  if(!f.reserve && act !== 'topup' && act !== 'contrib' && act !== 'transfer'){
+  if(!f.reserve && act !== 'topup' && act !== 'contrib'){
     pendUsed = Math.min(amount, S.pend||0);
-    S.pend = Math.round((S.pend||0) - pendUsed);
+    S.pend = Math.round(Math.max(0, (S.pend||0) - pendUsed));
   }
   if(countSpent){ f.spent = (f.spent||0) + amount;
     if(!f.reserve && !paused(f) && allLevelsFired(f)){
@@ -439,32 +464,29 @@ function applySell(f, amount, d){
   if(f.reserve) S.pend = (S.pend||0) + amount;
   S.journal.unshift({d: d || today(), fundId: f.id, act:'sell', amount: amount});
 }
-function transfer(from, to, amount){
-  if(!(amount > 0)) return;
-  applySell(from, Math.min(amount, cap(from)), today());
-  applyBuy(to, amount, today(), false, 'transfer');
-}
-/* v40: атомарный ребаланс. Продажа ограничена фактическим остатком фонда,
-   покупка равна фактически проданному — total не раздувается. pend не
-   трогается: деньги перемещаются внутри портфеля, а не приходят извне.
-   Одна запись в журнале — удаление откатывает обе стороны сразу. */
+/* v40: атомарный ребаланс — одна запись в журнале, покупка = факту продажи */
 function rebalanceTransfer(from, to, amount){
-  const sold = Math.min(Math.round(amount||0), cap(from));
-  if(!(sold > 0)) return;
+  if(!(amount > 0)) return 0;
+  const sold = Math.min(amount, cap(from));
+  if(!(sold > EPS)) return 0;
   shiftValue(from, -sold);
   shiftValue(to, sold);
-  S.journal.unshift({d: today(), fundId: from.id, act: 'rebalance', amount: sold, to: to.id, fromName: from.name, toName: to.name});
+  S.journal.unshift({d: today(), act: 'rebalance', fromId: from.id, toId: to.id, amount: sold});
+  return sold;
 }
 function undoEntry(j, idx){
   S.journal.splice(idx, 1);
-  const f = S.funds.find(function(x){ return x.id === j.fundId; });
-  if(!f) return;
   if(j.act === 'rebalance'){
-    const to = S.funds.find(function(x){ return x.id === j.to; });
-    if(to){ shiftValue(to, -j.amount); }
-    shiftValue(f, j.amount);
+    const from = S.funds.find(function(x){ return x.id === j.fromId; });
+    const to = S.funds.find(function(x){ return x.id === j.toId; });
+    if(from && to){
+      shiftValue(to, -j.amount);
+      shiftValue(from, j.amount);
+    }
     return;
   }
+  const f = S.funds.find(function(x){ return x.id === j.fundId; });
+  if(!f) return;
   if(j.act === 'topup'){
     shiftValue(f, -j.amount);
     RECRES = null;
@@ -509,6 +531,7 @@ let FTSEL = null;
 let PLAN = {}, RPLAN = {}, PLAN_RES = 0;
 let CKEY = null, CSNAP = null, CREC = {};
 function renderPortfolio(){
+  applyPoolGrowth();
   let firedDirty = false;
   for(const f of S.funds){
     if(refreshFired(f)) firedDirty = true;
@@ -535,6 +558,7 @@ function renderPortfolio(){
   document.getElementById('ptotal').textContent = money(t);
 }
 function updateRow(f){
+  applyPoolGrowth();
   const rf1 = refreshFired(f);
   if(closeCycleIfRecovered(f) || rf1) save();
   const t = total(); const c = cap(f); const share = t>0? c/t*100 : 0; const dev = share - f.goal;
@@ -668,8 +692,6 @@ function renderContrib(){
   }
   document.getElementById('cPlan').innerHTML = html;
 }
-/* v40: без резервного фонда кнопки не показываются — вместо них подпись;
-   суммы идут через атомарный rebalanceTransfer */
 function renderReb(){
   const t = total(); const res = reserveFund(); RPLAN = {};
   let html = '';
@@ -697,15 +719,20 @@ function renderReb(){
       + '<span class="sub">' + fnum(share,1) + '% / цель ' + fnum(f.goal,0) + '% · ' + txt + '</span></span>';
     if(dir){
       let amount = Math.round(Math.abs(dev)/100*t);
-      if(dir === 'sell') amount = Math.min(amount, cap(f)); else amount = Math.min(amount, res? cap(res) : 0);
-      if(dir === 'buy' && S.skipRebDrawdown !== false && marketPart(f) < f.base - EPS){
-        html += '<span class="tag">докупят триггеры</span>';
+      if(dir === 'sell'){
+        amount = Math.min(amount, cap(f));
+        if(!res){ html += '<span class="tag">резерв не назначен</span>'; }
+        else if(amount > 1){ RPLAN[f.id] = {dir:dir, amount:amount}; html += '<button class="mini" data-act="recReb" data-id="' + f.id + '">' + label + ' · ' + money(amount) + '</button>'; }
+        else html += '<span class="tag">нечего продавать</span>';
+      } else {
+        amount = Math.min(amount, res? cap(res) : 0);
+        if(S.skipRebDrawdown !== false && marketPart(f) < f.base - EPS){
+          html += '<span class="tag">докупят триггеры</span>';
+        }
+        else if(!(res && cap(res) > 1)){ html += '<span class="tag">резерв пуст</span>'; }
+        else if(amount > 1){ RPLAN[f.id] = {dir:dir, amount:amount}; html += '<button class="mini bl" data-act="recReb" data-id="' + f.id + '">' + label + ' · ' + money(amount) + '</button>'; }
+        else html += '<span class="tag">резерв пуст</span>';
       }
-      else if(dir === 'sell' && !res){
-        html += '<span class="tag">резерв не назначен</span>';
-      }
-      else if(amount > 1){ RPLAN[f.id] = {dir:dir, amount:amount}; html += '<button class="mini ' + (dir==='sell'? '' : 'bl') + '" data-act="recReb" data-id="' + f.id + '">' + label + ' · ' + money(amount) + '</button>'; }
-      else html += '<span class="tag">резерв пуст</span>';
     }
     html += '</div>';
   }
@@ -719,11 +746,17 @@ function renderJournal(){
   const jd = document.getElementById('jDate'); if(jd && !jd.value) jd.value = today();
   const rows = S.journal.map(function(j, i){
     const f = S.funds.find(function(x){ return x.id === j.fundId; });
+    if(j.act === 'rebalance'){
+      const from = S.funds.find(function(x){ return x.id === j.fromId; });
+      const to = S.funds.find(function(x){ return x.id === j.toId; });
+      return '<tr><td>' + esc(j.d) + '</td><td>' + (from? esc(from.name) : '—') + ' → ' + (to? esc(to.name) : '—') + '</td>'
+        + '<td><span class="badge b-pause">Ребаланс</span></td>'
+        + '<td class="rt">' + money(j.amount) + '</td>'
+        + '<td><button class="del" data-act="delJ" data-i="' + i + '">✕</button></td></tr>';
+    }
     const isBuy = j.act === 'buy' || j.act === 'contrib' || j.act === 'transfer';
-    const actClass = j.act === 'rebalance' ? 'b-pause' : (isBuy ? 'b-ok' : (j.act === 'topup' ? 'b-pause' : 'b-info'));
-    const actText = j.act === 'rebalance'
-      ? ('Ребаланс: ' + esc(j.fromName||'') + ' → ' + esc(j.toName||''))
-      : (isBuy ? (j.trig ? 'Покупка (триггер)' : 'Покупка') : (j.act === 'topup' ? 'Пополнение' : 'Продажа'));
+    const actClass = isBuy ? 'b-ok' : (j.act === 'topup' ? 'b-pause' : 'b-info');
+    const actText = isBuy ? (j.trig ? 'Покупка (триггер)' : 'Покупка') : (j.act === 'topup' ? 'Пополнение' : 'Продажа');
     return '<tr><td>' + esc(j.d) + '</td><td>' + (f? esc(f.name) : '—') + '</td>'
       + '<td><span class="badge ' + actClass + '">' + actText + '</span></td>'
       + '<td class="rt">' + money(j.amount) + '</td>'
@@ -935,21 +968,38 @@ setSec.addEventListener('change', function(e){
     else if(f){ f.reserve = false; }
     save(); renderAll(); return;
   }
-  if(el.id === 'ftFund'){ FTSEL = +el.value; renderAll(); return; }
-  /* v38/v39: состояние галочек записывается в настройки — иначе они
-     отскакивали назад и терялись после перезагрузки */
-  if(el.id === 'sSkipDD'){
-    S.skipRebDrawdown = el.checked;
-    save(); renderAll(); return;
-  }
+  /* v41: переключение «живой» квоты — нейтрально в обе стороны */
   if(el.id === 'sLiveQuota'){
-    S.liveQuota = el.checked;
-    /* v39: при переключении режима перекалибровка всех фондов, чтобы старое
-       поуровневое состояние (firedLv) не оставалось висеть мёртвым грузом */
-    S.funds.forEach(function(x){ if(!x.reserve) recalibrateFired(x); });
+    const on = el.checked;
+    if(on !== (S.liveQuota === true)){
+      S.liveQuota = on;
+      if(on){
+        const poolNow = poolRub();
+        S.funds.forEach(function(f){
+          if(f.reserve) return;
+          /* стартуем с прежних замороженных сумм — ничего не раздуваем */
+          if(!Array.isArray(f.firedLv)) rebuildFired(f, true);
+          f.liveAdd = 0;
+          f.lastCS = cumShare(f);
+        });
+        S.poolSnap = {pool: poolNow};
+      } else {
+        /* выключение: надбавка от пополнений стирается, замороженные уровни остаются */
+        S.funds.forEach(function(f){
+          if(f.reserve) return;
+          delete f.liveAdd;
+          if(!Array.isArray(f.firedLv)) rebuildFired(f, true);
+        });
+        S.poolSnap = null;
+      }
+    }
     save(); renderAll(); return;
   }
-  if(di.field || di.ti != null || di.fti != null || el.id === 'sPause' || el.id === 'sResShare' || el.id === 'sSkipDD' || el.id === 'sLiveQuota'){ save(); renderAll(); }
+  if(el.id === 'ftFund'){ FTSEL = +el.value; renderAll(); return; }
+  if(di.field || di.ti != null || di.fti != null || el.id === 'sPause' || el.id === 'sResShare' || el.id === 'sSkipDD'){
+    if(el.id === 'sSkipDD') S.skipRebDrawdown = el.checked;
+    save(); renderAll();
+  }
 });
 document.addEventListener('click', function(e){
   const b = e.target.closest('[data-act]'); if(!b) return;
@@ -958,7 +1008,7 @@ document.addEventListener('click', function(e){
     const f = S.funds.find(function(x){ return x.id === +b.dataset.id; }); if(!f) return;
     const ok = confirm('Начать новый цикл по «' + f.name + '»?\n\nБаза станет равна текущей стоимости (' + fmtRub(f.value) + ' ₽), расход квоты обнулится, пауза снимется.');
     if(!ok) return;
-    f.base = f.value; f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.fired = 0; f.lastCS = 0; f.firedLv = []; delete S.pause[f.id];
+    f.base = f.value; f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.fired = 0; f.lastCS = 0; f.firedLv = []; f.liveAdd = 0; delete S.pause[f.id];
     save(); renderAll(); toast('Новый цикл №' + f.cycle + ' по «' + f.name + '», база ' + fmtRub(f.value) + ' ₽');
   }
   if(act === 'recTrig'){
@@ -984,22 +1034,23 @@ document.addEventListener('click', function(e){
     CREC[f.id] = amount;
     save(); renderAll(); toast('Взнос записан: ' + f.name + ' на ' + money(amount));
   }
-  /* v40: атомарный ребаланс. Продажа ограничена фактическим остатком,
-     покупка равна фактически проданному; без резерва — честный тост,
-     pend не трогается */
   if(act === 'recReb'){
     const f = S.funds.find(function(x){ return x.id === +b.dataset.id; }); if(!f) return;
     const p = RPLAN[f.id]; if(!p) return;
     const res = reserveFund();
-    if(!res){ toast('Резервный фонд не назначен'); return; }
-    if(p.dir === 'buy' && S.skipRebDrawdown !== false && marketPart(f) < f.base - EPS){ toast('У фонда активна просадка — её закроют триггеры'); return; }
-    const sellFrom = p.dir === 'sell'? f : res;
-    const buyTo = p.dir === 'sell'? res : f;
-    const sold = Math.min(p.amount, cap(sellFrom));
-    if(!(sold > EPS)){ toast('Нечего перемещать — остаток меньше суммы'); return; }
-    rebalanceTransfer(sellFrom, buyTo, sold);
+    if(p.dir === 'sell'){
+      if(!res){ toast('Резервный фонд не назначен — продавать некуда'); return; }
+      const sold = rebalanceTransfer(f, res, p.amount);
+      if(sold > 0) toast('Ребаланс записан: ' + f.name + ' → ' + res.name + ' на ' + money(sold));
+      else toast('Продавать нечего — стоимость фонда нулевая');
+    } else {
+      if(!res){ toast('Резервный фонд не назначен'); return; }
+      if(S.skipRebDrawdown !== false && marketPart(f) < f.base - EPS){ toast('У фонда активна просадка — её закроют триггеры'); return; }
+      const sold = rebalanceTransfer(res, f, p.amount);
+      if(sold > 0) toast('Ребаланс записан: ' + res.name + ' → ' + f.name + ' на ' + money(sold));
+      else toast('В резерве нет денег для докупки');
+    }
     save(); renderAll();
-    toast('Ребаланс записан: ' + (p.dir === 'sell'? f.name + ' → ' + res.name : res.name + ' → ' + f.name) + ' · ' + money(sold));
   }
   if(act === 'delJ'){
     const i = +b.dataset.i; const j = S.journal[i]; if(!j) return;
