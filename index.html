@@ -37,7 +37,7 @@ h2 .ic svg{width:14px; height:14px}
 .hint{font-size:12px; color:var(--muted); margin:8px 0 0; line-height:1.45}
 .tblwrap{overflow-x:auto; margin:0 -4px; padding:0 4px; -webkit-overflow-scrolling:touch}
 table{border-collapse:collapse; width:100%; font-size:13px}
-#pbody_t{min-width:660px} #sbody_t{min-width:775px}
+#pbody_t{min-width:860px} #sbody_t{min-width:940px}
 th{font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; text-align:left; padding:6px 7px; border-bottom:1px solid var(--line); white-space:nowrap}
 td{padding:7px; border-bottom:1px solid #f0f3f8; white-space:nowrap; vertical-align:middle}
 tr:last-child td{border-bottom:none}
@@ -93,7 +93,7 @@ input[type=checkbox]{width:19px; height:19px; accent-color:var(--accent)}
 <body>
 <header id="hdr">
   <div class="hdr-top">
-    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель<span class="tag" style="background:rgba(255,255,255,.18); color:#fff">v41</span></span>
+    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель<span class="tag" style="background:rgba(255,255,255,.18); color:#fff">v43</span></span>
     <span id="chipDate"></span>
   </div>
   <div class="hdr-total"><span class="lbl">Стоимость портфеля</span><span id="totalBig">0 ₽</span></div>
@@ -103,9 +103,9 @@ input[type=checkbox]{width:19px; height:19px; accent-color:var(--accent)}
 <section id="tab-portfolio" class="tab active">
   <div class="card">
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4a8 8 0 1 0 8 8h-8z" fill="currentColor"/><path d="M14 3a8 8 0 0 1 7 7h-7z" fill="currentColor" opacity=".5"/></svg></span>Состав портфеля</h2>
-    <div class="tblwrap"><table id="pbody_t"><thead><tr><th>Фонд</th><th>Стоимость</th><th>От базы</th><th>Доля</th><th>Цель</th><th>Откл.</th><th>База</th><th>Просадка</th><th>Статус</th><th>Цикл</th></tr></thead><tbody id="pbody"></tbody></table></div>
+    <div class="tblwrap"><table id="pbody_t"><thead><tr><th>Фонд</th><th>Паи</th><th>Цена</th><th>Стоимость</th><th>От базы</th><th>Доля</th><th>Цель</th><th>Откл.</th><th>База</th><th>Просадка</th><th>Статус</th><th>Цикл</th></tr></thead><tbody id="pbody"></tbody></table></div>
     <div class="totline"><span>Итого</span><span id="ptotal" class="big">0 ₽</span></div>
-    <p class="hint">Вводите только стоимость фонда — всё пересчитывается сразу. База (пик стоимости в цикле) подтягивается сама при росте; кнопка ⟳ начинает новый цикл: база = текущая стоимость, расход квоты обнуляется.</p>
+    <p class="hint">Стоимость фонда = паи × цена. Вводите паи и цену — всё остальное пересчитывается сразу. База (пик рыночной стоимости в цикле) подтягивается сама при росте; кнопка ⟳ начинает новый цикл: база = текущая стоимость, расход квоты обнуляется.</p>
   </div>
   <div class="card">
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M4 20h16M6 16v-5M11 16V7M16 16v-8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Структура</h2>
@@ -142,14 +142,19 @@ input[type=checkbox]{width:19px; height:19px; accent-color:var(--accent)}
     <div class="row">
       <label class="f">Фонд<select id="jFund" class="inp sel"></select></label>
       <label class="f">Тип<select id="jAct" class="inp sel"><option value="buy">Покупка</option><option value="sell">Продажа</option><option value="topup">Пополнение фонда</option></select></label>
-    </div>
-    <div class="row">
       <label class="f">Дата<input id="jDate" type="date" class="inp"></label>
+    </div>
+    <div class="row" id="jQtyRow">
+      <label class="f">Паи<input id="jQty" class="inp" inputmode="decimal" placeholder="0"></label>
+      <label class="f">Цена пая, ₽<input id="jPrice" class="inp" inputmode="decimal" placeholder="0"></label>
+      <label class="f">Сумма<span id="jSum" style="font-size:14px; font-weight:700; color:var(--ink)">0 ₽</span></label>
+    </div>
+    <div class="row" id="jAmtRow" style="display:none">
       <label class="f">Сумма, ₽<input id="jAmt" class="inp" inputmode="decimal" placeholder="0"></label>
     </div>
     <label class="row" style="align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted)"><input type="checkbox" id="jTrig"> Покупка по триггеру — тратит квоту цикла; сумма ограничена доступными деньгами</label>
     <div class="row" style="margin-top:12px"><button class="btn" id="jAdd">Записать операцию</button></div>
-    <p class="hint">Вводите только сумму — стоимость фонда и база пересчитаются сами. «Пополнение фонда» — новые деньги от вас: просадка не искажается. Галочка нужна, когда записываете докупку по триггеру из статуса на вкладке «Портфель».</p>
+    <p class="hint">Покупка и продажа вводятся паями и ценой — сумма считается сама. «Пополнение фонда» — новые деньги от вас, по текущей цене пая они пересчитываются в паи; просадка при этом не искажается. Галочка нужна, когда записываете докупку по триггеру из статуса на вкладке «Портфель».</p>
   </div>
   <div class="card">
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M6 4h12v17l-6-3.4L6 21z" fill="currentColor" opacity=".2"/><path d="M6 4h12v17l-6-3.4L6 21z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>История операций</h2>
@@ -159,9 +164,13 @@ input[type=checkbox]{width:19px; height:19px; accent-color:var(--accent)}
 <section id="tab-set" class="tab">
   <div class="card">
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="currentColor"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="currentColor" opacity=".5"/></svg></span>Фонды, цели и квоты</h2>
-    <div class="tblwrap"><table id="sbody_t"><thead><tr><th>Фонд</th><th>Цель %</th><th>Квота %</th><th>Триггеры</th><th>Резерв</th><th>Стоимость</th><th>База</th><th></th></tr></thead><tbody id="sbody"></tbody></table></div>
-    <p class="hint">Стоимость — текущая стоимость фонда в рублях. База — пик стоимости в цикле, от неё считаются просадка и триггеры. Квоты докупок считаются от фонда-резерва (галочка «Резерв»).
-    <div class="row" style="margin-top:10px"><button class="btn sec" id="fAdd">+ Фонд</button></div>
+    <div class="tblwrap"><table id="sbody_t"><thead><tr><th>Фонд</th><th>Цель %</th><th>Квота %</th><th>Тикер</th><th>Паи</th><th>Цена</th><th>Резерв</th><th>База</th><th></th></tr></thead><tbody id="sbody"></tbody></table></div>
+    <p class="hint">Стоимость фонда = паи × цена. Тикер — для автозагрузки цены с Мосбиржи (например, LQDT, TGLD, SBMX; фонды торгуются на доске TQTF, акции — TQBR). У фондов без цены паи работать не будут — задайте цену или тикер. База — пик рыночной стоимости в цикле, от неё считаются просадка и триггеры. Квоты докупок считаются от фонда-резерва (галочка «Резерв»).
+    <div class="row" style="margin-top:10px">
+      <button class="btn sec" id="fAdd">+ Фонд</button>
+      <button class="btn sec" id="updPrices">Обновить цены с биржи</button>
+      <span class="hint" id="moexStatus" style="align-self:center; margin:0"></span>
+    </div>
   </div>
   <div class="card">
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17 10 11l4 4 6-8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Триггеры просадки</h2>
@@ -208,17 +217,28 @@ input[type=checkbox]{width:19px; height:19px; accent-color:var(--accent)}
 <div id="toast"></div>
 <script>
 'use strict';
-const KEY = 'pf_v15';
+const KEY = 'pf_v16';
 const EPS = 1e-6;
 const COLORS = ['#3b6ef5','#22a06b','#f5a623','#7a8b99','#8e5cf6','#00b8d9','#ff6d8f','#e5484d'];
+/* v43: модель «паи × цена». Стоимость фонда всегда вычисляется:
+   qty × price. Тикер — для автозагрузки цены с Мосбиржи (ISS API).
+   Фонды старых версий (только value) работают, пока не появится цена. */
 function defaultFunds(){
   return [
-    {id:1, name:'Акции', goal:20, quota:50, value:62155, base:62155, cycle:1, spent:0, reserve:false},
-    {id:2, name:'Облигации', goal:20, quota:15, value:61180, base:61180, cycle:1, spent:0, reserve:false},
-    {id:3, name:'Золото', goal:20, quota:35, value:61530, base:61530, cycle:1, spent:0, reserve:false},
-    {id:4, name:'Денежный рынок', goal:40, quota:0, value:122811, base:122811, cycle:1, spent:0, reserve:true}
+    {id:1, name:'Акции', goal:20, quota:50, ticker:'', qty:0, price:0, value:62155, base:62155, cycle:1, spent:0, reserve:false},
+    {id:2, name:'Облигации', goal:20, quota:15, ticker:'', qty:0, price:0, value:61180, base:61180, cycle:1, spent:0, reserve:false},
+    {id:3, name:'Золото', goal:20, quota:35, ticker:'', qty:0, price:0, value:61530, base:61530, cycle:1, spent:0, reserve:false},
+    {id:4, name:'Денежный рынок', goal:40, quota:0, ticker:'', qty:0, price:0, value:122811, base:122811, cycle:1, spent:0, reserve:true}
   ];
 }
+function fundDefaults(f){
+  if(f.ticker == null) f.ticker = '';
+  if(f.qty == null) f.qty = 0;
+  if(f.price == null) f.price = 0;
+  if(!(f.cycle > 0)) f.cycle = 1;
+  return f;
+}
+function fundDefaultsAll(d){ (d.funds||[]).forEach(fundDefaults); return d; }
 let S = {
   funds: defaultFunds(),
   triggers: [{dd:-10,q:10},{dd:-20,q:20},{dd:-30,q:30},{dd:-50,q:40}],
@@ -227,13 +247,14 @@ let S = {
 function migrateOld(d){
   for(const f of (d.funds||[])){
     if(f.value == null){
-      const lots = f.lots||0, price = f.price||0;
-      f.value = lots*price;
-      f.base = (f.base||price)*lots;
+      const lots = f.lots||0, p = f.price||0;
+      f.value = lots*p;
+      f.base = (f.base||p)*lots;
+      delete f.lots; delete f.avg; delete f.price;
     }
-    delete f.lots; delete f.avg; delete f.price;
+    fundDefaults(f);
   }
-  for(const j of (d.journal||[])){ delete j.lots; delete j.price; }
+  for(const j of (d.journal||[])){ delete j.lots; delete j.avg; }
   return d;
 }
 function freshS(){
@@ -246,6 +267,7 @@ function freshS(){
 function applyState(d){
   S = Object.assign(freshS(), d || {});
   if(!Array.isArray(S.funds)) S.funds = [];
+  S.funds.forEach(fundDefaults);
   if(!Array.isArray(S.triggers) || !S.triggers.length) S.triggers = [{dd:-10,q:10},{dd:-20,q:20},{dd:-30,q:30},{dd:-50,q:40}];
   if(!S.pause) S.pause = {};
   if(!Array.isArray(S.journal)) S.journal = [];
@@ -254,14 +276,16 @@ function applyState(d){
 function load(){
   try{
     let raw = localStorage.getItem(KEY);
-    if(raw){ const d = JSON.parse(raw); if(d && d.funds) applyState(d); }
-    else { raw = localStorage.getItem('pf_v14'); if(raw) applyState(migrateOld(JSON.parse(raw))); }
+    if(raw){ const d = JSON.parse(raw); if(d && d.funds) applyState(fundDefaultsAll(d)); }
+    else if((raw = localStorage.getItem('pf_v15'))){ const d = JSON.parse(raw); if(d && d.funds) applyState(fundDefaultsAll(d)); }
+    else if((raw = localStorage.getItem('pf_v14'))){ const d = JSON.parse(raw); if(d && d.funds) applyState(migrateOld(d)); }
     if(Array.isArray(S.funds) && S.funds.length === 0){
       const bk = localStorage.getItem('pf_backup');
       if(bk){
         const b = JSON.parse(bk);
         if(b && Array.isArray(b.funds) && b.funds.length){
           S = Object.assign(freshS(), b);
+          S.funds.forEach(fundDefaults);
           if(!S.pause) S.pause = {};
           if(!Array.isArray(S.journal)) S.journal = [];
           S.pend = S.pend || 0;
@@ -283,18 +307,48 @@ function fnum(n, d){ if(!isFinite(n)) n = 0; return n.toLocaleString('ru-RU', {m
 function compact(n){ if(n >= 1e6) return fnum(n/1e6, 2) + ' млн ₽'; if(n >= 1e5) return fnum(n/1e3, 1) + ' тыс ₽'; return money(n); }
 function today(){ return new Date().toISOString().slice(0,10); }
 function dateShort(iso){ if(!iso) return ''; const p = iso.split('-'); return p[2] + '.' + p[1] + '.' + p[0].slice(2); }
-function cap(f){ return f.value||0; }
-function total(){ return S.funds.reduce(function(s,f){ return s + cap(f); }, 0); }
-function reserveFund(){ return S.funds.find(function(f){ return f.reserve; }) || null; }
-function reserveRub(){ const r = reserveFund(); return r? cap(r) : 0; }
-function fundColor(f){ return COLORS[S.funds.indexOf(f) % COLORS.length]; }
-function marketPart(f){ return (f.value||0) - ((f.bw != null && f.bw > EPS) ? f.bw : (f.bought||0)); }
+/* ===== Модель «паи × цена» ===== */
+function cap(f){ return (f.qty > 0 && f.price > 0)? f.qty*f.price : (f.value||0); }
+function ensureQty(f){
+  if(!(f.qty > 0) && f.price > 0 && (f.value||0) > 0){
+    f.qty = f.value/f.price;
+    delete f.value;
+    return true;
+  }
+  return false;
+}
+function marketPart(f){ return cap(f) - ((f.bw != null && f.bw > EPS)? f.bw : (f.bought||0)); }
 function drawdown(f){ return f.base? (marketPart(f) - f.base)/f.base : 0; }
-function isWaiting(f){ return (f.bought||0) > EPS && marketPart(f) < f.base - EPS; }
+function pullPeak(f){ const mp = marketPart(f); if(mp > f.base) f.base = mp; }
+/* scaleCash=true — операция деньгами (взнос, покупка): база и купленное
+   масштабируются пропорционально. scaleCash=false — рыночное движение:
+   база не трогается, пик подтягивается отдельно через pullPeak. */
+function shiftValue(f, delta, scaleCash){
+  const old = cap(f);
+  if(f.qty > 0 && f.price > 0){
+    f.qty = Math.max(0, f.qty + delta/f.price);
+  }
+  else if(f.price > 0){
+    f.qty = Math.max(0, delta/f.price);
+    delete f.value;
+  }
+  else {
+    f.value = Math.max(0, Math.round(old + delta));
+  }
+  const nv = cap(f);
+  if(scaleCash !== false && old > 0 && f.base > 0){
+    const k = nv/old;
+    f.base = f.base*k;
+    if(f.bought) f.bought = f.bought*k;
+    if(f.bw != null) f.bw = f.bw*k;
+  }
+  else if(!(f.base > 0)) f.base = nv;
+  if(f.base < marketPart(f)) f.base = marketPart(f);
+}
 function closeCycleIfRecovered(f){
   if(!((f.bought||0) > EPS) || !f.base) return false;
   if(marketPart(f) >= f.base - EPS){
-    f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.base = f.value; f.fired = 0; f.lastCS = 0; f.firedLv = []; f.liveAdd = 0;
+    f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.base = cap(f); f.fired = 0; f.lastCS = 0; f.firedLv = []; f.liveAdd = 0;
     delete S.pause[f.id];
     return true;
   }
@@ -307,17 +361,7 @@ function poolRub(){ let s = reserveRub(); for(const f of S.funds){ if(!f.reserve
 function quotaRub(f){ return (f.quota||0)/100 * poolRub(); }
 function fullShare(f){ let s = 0; for(const t of trigList(f)) s += (t.q||0); return s; }
 function allLevelsFired(f){ return cumShare(f) >= fullShare(f) - EPS; }
-/* v32: квота уровней фиксируется в момент срабатывания. Пополнения резерва
-   больше не размораживают уже сработавшие уровни. */
-/* v37: поуровневая фиксация. Сработавшие уровни хранятся в f.firedLv и
-   пересобираются по ИТОГОВОЙ просадке — промежуточные значения при вводе
-   (посимвольный набор «9», «99», «990») больше не закрепляют максимальные
-   триггеры навсегда. fresh=true — перекалибровка после правки базы/квоты/уровней. */
-/* v41: «живая» квота через дельту пула. При включении галочки фонды стартуют
-   с прежних замороженных сумм (нейтрально). Докупка растёт только от
-   ЗАПИСАННЫХ пополнений резерва: надбавка хранится в f.liveAdd и равна
-   доле сработавших уровней от прироста пула. При выключении галочки надбавка
-   стирается — предложение от пополнений исчезает. */
+/* v43: квоты считаются от стоимости резерва = qty × цена (резерв тоже актив). */
 function rebuildFired(f, fresh){
   const dd = drawdown(f)*100;
   const qRub = quotaRub(f);
@@ -336,7 +380,6 @@ function rebuildFired(f, fresh){
   f.fired = tot;
   return Math.abs(tot - old) > EPS;
 }
-/* v41: прирост пула добавляется всем фондам сразу, до пересчёта */
 function applyPoolGrowth(){
   if(!S.liveQuota) return;
   const pool = poolRub();
@@ -358,7 +401,6 @@ function refreshFired(f){
   if(S.liveQuota){
     if(f.lastCS == null) f.lastCS = cs;
     if(cs > f.lastCS + EPS){
-      /* новые уровни фиксируются по текущему пулу — в liveAdd */
       f.liveAdd = (f.liveAdd||0) + (cs - f.lastCS)/100 * quotaRub(f);
       f.lastCS = cs;
       return true;
@@ -368,7 +410,6 @@ function refreshFired(f){
   if(f.liveAdd) delete f.liveAdd;
   return rebuildFired(f, false);
 }
-/* v41: в живом режиме база — замороженные уровни, надбавка liveAdd отдельно */
 function frozenSum(f){
   if(Array.isArray(f.firedLv)) return f.firedLv.reduce(function(a,l){ return a + (l.rub||0); }, 0);
   if(f.fired != null) return f.fired;
@@ -378,7 +419,6 @@ function targetRub(f){
   const base = (S.liveQuota && f.liveAdd != null)? frozenSum(f) + (f.liveAdd||0) : frozenSum(f);
   return Math.max(0, base - (f.spent||0));
 }
-/* v35: ручная правка базы/квоты/уровней перекалибровывает зафиксированную квоту */
 function recalibrateFired(f){
   if(f.reserve) return;
   if(S.liveQuota){
@@ -401,19 +441,81 @@ function badge(f){
   if(dd < -0.001) return '<span class="badge b-info">Просадка ' + fnum(dd,1) + '%</span>';
   return '<span class="badge b-ok">Ок</span>';
 }
-function shiftValue(f, delta){
-  const old = f.value||0;
-  f.value = Math.max(0, Math.round(old + delta));
-  if(old > 0 && f.base > 0){
-    const k = f.value/old;
-    f.base = Math.round(f.base * k);
-    if(f.bought) f.bought = Math.round(f.bought * k);
-    if(f.bw != null) f.bw = Math.round(f.bw * k);
-  }
-  else { f.base = f.value; }
-  if(f.base < marketPart(f)) f.base = marketPart(f);
+/* ===== Цены с Мосбиржи (MOEX ISS, бесплатно, без ключей) ===== */
+async function fetchPrice(tk){
+  const t = encodeURIComponent(String(tk).toUpperCase().trim());
+  const url = 'https://iss.moex.com/iss/engines/stock/markets/shares/securities/'
+    + t + '.json?iss.meta=off&iss.only=marketdata,securities'
+    + '&securities.columns=SECID,BOARDID,PREVPRICE'
+    + '&marketdata.columns=SECID,BOARDID,LAST';
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('HTTP ' + res.status);
+  const j = await res.json();
+  const boards = ['TQTF', 'TQBR'];
+  const md = ((j.marketdata && j.marketdata.data) || []).find(function(r){ return boards.indexOf(r[1]) >= 0 && r[2] > 0; });
+  if(md) return md[2];
+  const sec = ((j.securities && j.securities.data) || []).find(function(r){ return boards.indexOf(r[1]) >= 0 && r[2] > 0; });
+  if(sec) return sec[2];
+  throw new Error('Тикер не найден на Мосбирже');
 }
-function applyTrigBuy(f, amount, d){
+let UPDATING = false;
+function afterPriceSet(f){
+  ensureQty(f);
+  pullPeak(f);
+  closeCycleIfRecovered(f);
+  f.priceTime = Date.now();
+  f.priceSource = 'Мосбиржа';
+}
+async function updatePrices(silent){
+  if(UPDATING) return;
+  const list = S.funds.filter(function(f){ return f.ticker; });
+  if(!list.length){
+    if(!silent) toast('Сначала укажите тикеры фондов в настройках');
+    return;
+  }
+  UPDATING = true;
+  const btn = document.getElementById('updPrices');
+  if(btn){ btn.disabled = true; btn.textContent = 'Обновляю…'; }
+  let ok = 0, fail = 0;
+  for(const f of list){
+    try{
+      const p = await fetchPrice(f.ticker);
+      if(p > 0){ f.price = +p; afterPriceSet(f); ok++; }
+      else throw new Error('нет цены');
+    }catch(e){
+      f.priceSource = f.price > 0? 'кэш от ' + new Date(f.priceTime).toLocaleString('ru-RU') : 'нет цены';
+      fail++;
+    }
+    await new Promise(function(r){ setTimeout(r, 350); });
+  }
+  if(S.liveQuota) S.poolSnap = {pool: poolRub()};
+  save();
+  UPDATING = false;
+  if(btn){ btn.disabled = false; btn.textContent = 'Обновить цены с биржи'; }
+  const st = document.getElementById('moexStatus');
+  if(st) st.textContent = ok? 'Обновлено: ' + ok + (fail? ' · не удалось: ' + fail : '') : 'Цены не обновились';
+  renderAll();
+  if(!silent) toast(ok + ' цен обновлено' + (fail? ', не удалось: ' + fail : ''));
+}
+async function fetchOne(f){
+  if(!f.ticker) return;
+  try{
+    const p = await fetchPrice(f.ticker);
+    if(p > 0){ f.price = +p; afterPriceSet(f); save(); }
+    else toast('По тикеру ' + f.ticker + ' цена не получена');
+  }catch(e){
+    toast('Не удалось получить цену: ' + f.ticker);
+  }
+  renderAll();
+}
+function reserveFund(){ return S.funds.find(function(f){ return f.reserve; }) || null; }
+function reserveRub(){ const r = reserveFund(); return r? cap(r) : 0; }
+function fundColor(f){ return COLORS[S.funds.indexOf(f) % COLORS.length]; }
+function isWaiting(f){ return (f.bought||0) > EPS && marketPart(f) < f.base - EPS; }
+function shiftCashMeta(f, meta){
+  return (f.price > 0)? (meta && meta.qty > 0? meta.qty : null) : null;
+}
+function applyTrigBuy(f, amount, d, meta){
   if(!(amount > 0)) return;
   const res = reserveFund();
   const avail = (S.pend||0) + (res? cap(res) : 0);
@@ -428,7 +530,7 @@ function applyTrigBuy(f, amount, d){
     if(sell > 0){ shiftValue(res, -sell); sold = sell; S.journal.unshift({d: d || today(), fundId: res.id, act:'sell', amount: sell, auto: true}); }
   }
   const spentBefore = f.spent||0, pauseBefore = S.pause[f.id];
-  f.value = Math.max(0, (f.value||0) + amount);
+  shiftValue(f, amount, false);
   f.bought = (f.bought||0) + amount;
   f.bw = (f.bw||0) + amount;
   f.spent = (f.spent||0) + amount;
@@ -438,12 +540,12 @@ function applyTrigBuy(f, amount, d){
     const p = new Date(); p.setDate(p.getDate() + (S.pauseDays||14));
     S.pause[f.id] = p.toISOString().slice(0,10); pauseSet = true;
   }
-  S.journal.unshift({d: d || today(), fundId: f.id, act: 'buy', amount: amount, trig: true, sellAmount: sold, spentBefore: spentBefore, pauseBefore: pauseBefore, pauseSet: pauseSet});
+  S.journal.unshift({d: d || today(), fundId: f.id, act: 'buy', amount: amount, trig: true, sellAmount: sold, spentBefore: spentBefore, pauseBefore: pauseBefore, pauseSet: pauseSet, qty: (meta && meta.qty > 0)? meta.qty : null, price: (meta && meta.price > 0)? meta.price : null});
 }
-function applyBuy(f, amount, d, countSpent, act){
+function applyBuy(f, amount, d, countSpent, act, meta){
   amount = Math.round(amount);
   if(!(amount > 0)) return;
-  shiftValue(f, amount);
+  shiftValue(f, amount, true);
   let pendUsed = 0;
   if(!f.reserve && act !== 'topup' && act !== 'contrib'){
     pendUsed = Math.min(amount, S.pend||0);
@@ -455,16 +557,22 @@ function applyBuy(f, amount, d, countSpent, act){
       S.pause[f.id] = p.toISOString().slice(0,10);
     }
   }
-  S.journal.unshift({d: d || today(), fundId: f.id, act: act || 'buy', amount: amount, pendUsed: pendUsed});
+  S.journal.unshift({d: d || today(), fundId: f.id, act: act || 'buy', amount: amount, pendUsed: pendUsed, qty: (meta && meta.qty > 0)? meta.qty : null, price: (meta && meta.price > 0)? meta.price : null});
+}
+function applySellQty(f, qty, price, d){
+  if(!(qty > 0) || !(price > 0)) return;
+  const amount = Math.round(qty*price);
+  shiftValue(f, -amount, true);
+  if(f.reserve) S.pend = (S.pend||0) + amount;
+  S.journal.unshift({d: d || today(), fundId: f.id, act: 'sell', amount: amount, qty: qty, price: price});
 }
 function applySell(f, amount, d){
   amount = Math.round(amount);
   if(!(amount > 0)) return;
-  shiftValue(f, -amount);
+  shiftValue(f, -amount, true);
   if(f.reserve) S.pend = (S.pend||0) + amount;
   S.journal.unshift({d: d || today(), fundId: f.id, act:'sell', amount: amount});
 }
-/* v40: атомарный ребаланс — одна запись в журнале, покупка = факту продажи */
 function rebalanceTransfer(from, to, amount){
   if(!(amount > 0)) return 0;
   const sold = Math.min(amount, cap(from));
@@ -504,7 +612,7 @@ function undoEntry(j, idx){
     if(!f.reserve) S.pend = Math.round(Math.max(0, (S.pend||0) + (j.pendUsed != null? j.pendUsed : j.amount)));
     return;
   }
-  f.value = Math.max(0, Math.round((f.value||0) - j.amount));
+  shiftValue(f, -j.amount, false);
   f.bought = Math.max(0, Math.round((f.bought||0) - j.amount));
   if(f.bw != null) f.bw = Math.max(0, Math.round(f.bw - j.amount));
   if((f.bought||0) <= EPS) f.bw = 0;
@@ -543,7 +651,9 @@ function renderPortfolio(){
     const c = cap(f); const share = t>0? c/t*100 : 0; const dev = share - f.goal;
     rows += '<tr>'
       + '<td><span class="fname"><span class="dot" style="background:' + fundColor(f) + '"></span>' + esc(f.name) + (f.reserve? ' <span class="tag">резерв</span>':'') + '</span></td>'
-      + '<td><input class="inp" inputmode="decimal" data-id="' + f.id + '" data-field="value" value="' + fmtRub(f.value) + '"></td>'
+      + '<td><input class="inp" inputmode="decimal" data-id="' + f.id + '" data-field="qty" value="' + (f.qty > 0? fmtIn(f.qty) : '') + '" placeholder="0"></td>'
+      + '<td><input class="inp" inputmode="decimal" data-id="' + f.id + '" data-field="prc" value="' + (f.price > 0? fmtIn(f.price) : '') + '" placeholder="0"></td>'
+      + '<td class="rt"><b>' + money(c) + '</b></td>'
       + '<td class="rt" id="off-' + f.id + '">' + (f.reserve? '—' : ((marketPart(f) - f.base) >= 0? '+':'') + money(marketPart(f) - f.base)) + '</td>'
       + '<td class="rt" id="share-' + f.id + '">' + fnum(share,1) + '%</td>'
       + '<td class="rt">' + fnum(f.goal,0) + '%</td>'
@@ -572,6 +682,7 @@ function updateRow(f){
   document.getElementById('ptotal').textContent = money(t);
   updateHeader(); drawCharts();
 }
+function total(){ return S.funds.reduce(function(s,f){ return s + cap(f); }, 0); }
 function roundRect(ctx,x,y,w,h,r){ r = Math.min(r, w/2, h/2); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 function fit(cv, h){
   const rect = cv.getBoundingClientRect(); const d = window.devicePixelRatio || 1;
@@ -702,8 +813,8 @@ function renderReb(){
       waits++;
       const mpW = marketPart(f);
       const bwNow = (f.bw != null)? f.bw : (f.bought||0);
-      const after = mpW > EPS ? f.base + bwNow * f.base / mpW : f.value;
-      const tAfter = t - f.value + after;
+      const after = mpW > EPS ? f.base + bwNow * f.base / mpW : cap(f);
+      const tAfter = t - cap(f) + after;
       const devAfter = tAfter>0? after/tAfter*100 - f.goal : 0;
       const sellAfter = devAfter > 0.05? ' · после восстановления продадим ≈ ' + money(Math.min(devAfter/100*tAfter, after)) : '';
       html += '<div class="planrow"><span class="nm"><span class="dot" style="background:' + fundColor(f) + '"></span>' + esc(f.name)
@@ -757,12 +868,33 @@ function renderJournal(){
     const isBuy = j.act === 'buy' || j.act === 'contrib' || j.act === 'transfer';
     const actClass = isBuy ? 'b-ok' : (j.act === 'topup' ? 'b-pause' : 'b-info');
     const actText = isBuy ? (j.trig ? 'Покупка (триггер)' : 'Покупка') : (j.act === 'topup' ? 'Пополнение' : 'Продажа');
+    const sub = (j.qty > 0 && j.price > 0)? '<div style="font-size:10.5px; color:var(--muted)">' + fmtIn(j.qty) + ' × ' + fmtIn(j.price) + ' ₽</div>' : '';
     return '<tr><td>' + esc(j.d) + '</td><td>' + (f? esc(f.name) : '—') + '</td>'
       + '<td><span class="badge ' + actClass + '">' + actText + '</span></td>'
-      + '<td class="rt">' + money(j.amount) + '</td>'
+      + '<td class="rt">' + money(j.amount) + sub + '</td>'
       + '<td><button class="del" data-act="delJ" data-i="' + i + '">✕</button></td></tr>';
   }).join('');
   document.getElementById('jbody').innerHTML = rows || '<tr><td colspan="5" style="color:var(--muted)">Пока пусто</td></tr>';
+  updateJournalForm();
+}
+function updateJournalForm(){
+  const actEl = document.getElementById('jAct');
+  if(!actEl) return;
+  const act = actEl.value;
+  const f = S.funds.find(function(x){ return x.id === +document.getElementById('jFund').value; });
+  const useQty = (act !== 'topup') && !!(f && f.price > 0);
+  document.getElementById('jQtyRow').style.display = useQty? '' : 'none';
+  document.getElementById('jAmtRow').style.display = useQty? 'none' : '';
+  updateJSum();
+}
+function updateJSum(){
+  const useQty = document.getElementById('jQtyRow').style.display !== 'none';
+  let s = 0;
+  if(useQty){
+    const q = num(document.getElementById('jQty').value), p = num(document.getElementById('jPrice').value);
+    s = q*p;
+  } else s = num(document.getElementById('jAmt').value);
+  document.getElementById('jSum').textContent = money(Math.round(s));
 }
 function renderSettings(){
   let rows = '';
@@ -770,9 +902,10 @@ function renderSettings(){
     rows += '<tr><td><input class="inp wide" data-id="' + f.id + '" data-field="sname" value="' + esc(f.name) + '"></td>'
       + '<td><input class="inp" inputmode="decimal" data-id="' + f.id + '" data-field="sgoal" value="' + fmtIn(f.goal) + '"></td>'
       + '<td><input class="inp" inputmode="decimal" data-id="' + f.id + '" data-field="squota" value="' + fmtIn(f.quota||0) + '"></td>'
-      + '<td><button class="mini bl" data-act="ftOpen" data-id="' + f.id + '">' + ((f.trig && f.trig.length)? 'Свои · ' + f.trig.length : 'Общие') + '</button></td>'
+      + '<td><input class="inp" data-id="' + f.id + '" data-field="stick" value="' + esc(f.ticker||'') + '" placeholder="LQDT" style="text-transform:uppercase"></td>'
+      + '<td><input class="inp" inputmode="decimal" data-id="' + f.id + '" data-field="sqty" value="' + (f.qty > 0? fmtIn(f.qty) : '') + '" placeholder="0"></td>'
+      + '<td><input class="inp" inputmode="decimal" data-id="' + f.id + '" data-field="sprc" value="' + (f.price > 0? fmtIn(f.price) : '') + '" placeholder="0"></td>'
       + '<td><input type="checkbox" data-id="' + f.id + '" data-field="sres"' + (f.reserve? ' checked':'') + '></td>'
-      + '<td><input class="inp" inputmode="decimal" data-id="' + f.id + '" data-field="svalue" value="' + fmtRub(f.value) + '"></td>'
       + '<td><input class="inp" inputmode="decimal" data-id="' + f.id + '" data-field="sbase" value="' + fmtRub(f.base) + '"></td>'
       + '<td><button class="del" data-act="delF" data-id="' + f.id + '">✕</button></td></tr>';
   }
@@ -817,6 +950,8 @@ function renderSettings(){
   document.getElementById('sResShare').value = fmtIn(S.contribReserveShare);
   const ddCb = document.getElementById('sSkipDD'); if(ddCb) ddCb.checked = S.skipRebDrawdown !== false;
   const lqCb = document.getElementById('sLiveQuota'); if(lqCb) lqCb.checked = S.liveQuota === true;
+  const st = document.getElementById('moexStatus');
+  if(st && !st.textContent) st.textContent = 'Тикеров с биржей: ' + S.funds.filter(function(f){ return f.ticker; }).length;
 }
 function renderFTSum(){
   const f = S.funds.find(function(x){ return x.id === FTSEL; });
@@ -889,29 +1024,30 @@ document.querySelectorAll('.tabbtn').forEach(function(b){
 document.getElementById('pbody').addEventListener('input', function(e){
   const el = e.target; if(!el.dataset.field) return;
   const f = S.funds.find(function(x){ return x.id === +el.dataset.id; }); if(!f) return;
-  const v = num(el.value);
-  if(el.dataset.field === 'value' && Math.round(v) > 0){
-    const newV = Math.round(v);
-    const oldV = f.value || 0;
-    f.value = newV;
-    if(oldV > 0 && (f.bought||0) > EPS){
-      const k = newV / oldV;
-      if(f.bw == null) f.bw = f.bought;
-      f.bw = f.bw * k;
+  if(el.dataset.field === 'qty' && f.price > 0){
+    const old = cap(f);
+    f.qty = Math.max(0, num(el.value));
+    const nv = cap(f);
+    if(old > 0 && f.base > 0){
+      const k = nv/old;
+      if(f.bought) f.bought = f.bought*k;
+      if(f.bw != null) f.bw = f.bw*k;
     }
-    if(closeCycleIfRecovered(f)){
-      const b = document.querySelector('input[data-field="base"][data-id="' + f.id + '"]');
-      if(b && document.activeElement !== b) b.value = fmtRub(f.base);
-    } else {
-      const mp = marketPart(f);
-      if(mp > f.base){
-        f.base = mp;
-        const b = document.querySelector('input[data-field="base"][data-id="' + f.id + '"]');
-        if(b && document.activeElement !== b) b.value = fmtRub(f.base);
+    pullPeak(f);
+  }
+  if(el.dataset.field === 'prc'){
+    const p = num(el.value);
+    if(p > 0){
+      f.price = p;
+      ensureQty(f);
+      pullPeak(f);
+      if(closeCycleIfRecovered(f)){
+        const q = document.querySelector('input[data-field="qty"][data-id="' + f.id + '"]');
+        if(q && document.activeElement !== q) q.value = fmtIn(f.qty);
       }
     }
   }
-  if(el.dataset.field === 'base'){ f.base = Math.round(v); recalibrateFired(f); }
+  if(el.dataset.field === 'base'){ f.base = Math.max(0, num(el.value)); recalibrateFired(f); }
   save(); updateRow(f);
 });
 document.getElementById('pbody').addEventListener('change', function(){ save(); renderAll(); });
@@ -940,21 +1076,28 @@ setSec.addEventListener('input', function(e){
     if(di.field === 'sname') f.name = el.value;
     if(di.field === 'sgoal') f.goal = num(el.value);
     if(di.field === 'squota'){ f.quota = num(el.value); recalibrateFired(f); }
-    if(di.field === 'svalue' && num(el.value) > 0){
-      const oldV = f.value || 0;
-      f.value = num(el.value);
-      if(oldV > 0 && (f.bought||0) > EPS){
-        const k = f.value / oldV;
-        if(f.bw == null) f.bw = f.bought;
-        f.bw = f.bw * k;
+    if(di.field === 'stick'){ f.ticker = el.value.trim().toUpperCase(); }
+    if(di.field === 'sqty' && f.price > 0){
+      const old = cap(f);
+      f.qty = Math.max(0, num(el.value));
+      const nv = cap(f);
+      if(old > 0 && f.base > 0){
+        const k = nv/old;
+        if(f.bought) f.bought = f.bought*k;
+        if(f.bw != null) f.bw = f.bw*k;
       }
-      if(!closeCycleIfRecovered(f)){
-        const mp = marketPart(f);
-        if(mp > f.base) f.base = mp;
-      }
-      rebuildFired(f, false);
+      pullPeak(f);
     }
-    if(di.field === 'sbase'){ f.base = num(el.value); recalibrateFired(f); }
+    if(di.field === 'sprc'){
+      const p = num(el.value);
+      if(p > 0){
+        f.price = p;
+        ensureQty(f);
+        pullPeak(f);
+        closeCycleIfRecovered(f);
+      }
+    }
+    if(di.field === 'sbase'){ f.base = Math.max(0, num(el.value)); recalibrateFired(f); }
     save(); return;
   }
   if(el.id === 'sPause'){ S.pauseDays = num(el.value) || 14; save(); }
@@ -962,13 +1105,17 @@ setSec.addEventListener('input', function(e){
 });
 setSec.addEventListener('change', function(e){
   const el = e.target; const di = el.dataset;
+  if(di.field === 'stick'){
+    const f = S.funds.find(function(x){ return x.id === +di.id; });
+    if(f && f.ticker) fetchOne(f);
+    return;
+  }
   if(di.field === 'sres'){
     const f = S.funds.find(function(x){ return x.id === +di.id; });
     if(f && el.checked){ S.funds.forEach(function(x){ x.reserve = (x === f); }); }
     else if(f){ f.reserve = false; }
     save(); renderAll(); return;
   }
-  /* v41: переключение «живой» квоты — нейтрально в обе стороны */
   if(el.id === 'sLiveQuota'){
     const on = el.checked;
     if(on !== (S.liveQuota === true)){
@@ -977,14 +1124,12 @@ setSec.addEventListener('change', function(e){
         const poolNow = poolRub();
         S.funds.forEach(function(f){
           if(f.reserve) return;
-          /* стартуем с прежних замороженных сумм — ничего не раздуваем */
           if(!Array.isArray(f.firedLv)) rebuildFired(f, true);
           f.liveAdd = 0;
           f.lastCS = cumShare(f);
         });
         S.poolSnap = {pool: poolNow};
       } else {
-        /* выключение: надбавка от пополнений стирается, замороженные уровни остаются */
         S.funds.forEach(function(f){
           if(f.reserve) return;
           delete f.liveAdd;
@@ -1001,15 +1146,25 @@ setSec.addEventListener('change', function(e){
     save(); renderAll();
   }
 });
+document.getElementById('jFund').addEventListener('change', function(){
+  const f = S.funds.find(function(x){ return x.id === +this.value; }.bind(this));
+  const jp = document.getElementById('jPrice');
+  if(f && f.price > 0 && jp && !jp.value) jp.value = fmtIn(f.price);
+  updateJournalForm();
+});
+document.getElementById('jAct').addEventListener('change', updateJournalForm);
+document.getElementById('jQty').addEventListener('input', updateJSum);
+document.getElementById('jPrice').addEventListener('input', updateJSum);
+document.getElementById('jAmt').addEventListener('input', updateJSum);
 document.addEventListener('click', function(e){
   const b = e.target.closest('[data-act]'); if(!b) return;
   const act = b.dataset.act;
   if(act === 'cycle'){
     const f = S.funds.find(function(x){ return x.id === +b.dataset.id; }); if(!f) return;
-    const ok = confirm('Начать новый цикл по «' + f.name + '»?\n\nБаза станет равна текущей стоимости (' + fmtRub(f.value) + ' ₽), расход квоты обнулится, пауза снимется.');
+    const ok = confirm('Начать новый цикл по «' + f.name + '»?\n\nБаза станет равна текущей стоимости (' + money(cap(f)) + '), расход квоты обнулится, пауза снимется.');
     if(!ok) return;
-    f.base = f.value; f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.fired = 0; f.lastCS = 0; f.firedLv = []; f.liveAdd = 0; delete S.pause[f.id];
-    save(); renderAll(); toast('Новый цикл №' + f.cycle + ' по «' + f.name + '», база ' + fmtRub(f.value) + ' ₽');
+    f.base = cap(f); f.cycle = (f.cycle||1) + 1; f.spent = 0; f.bought = 0; f.bw = 0; f.fired = 0; f.lastCS = 0; f.firedLv = []; f.liveAdd = 0; delete S.pause[f.id];
+    save(); renderAll(); toast('Новый цикл №' + f.cycle + ' по «' + f.name + '», база ' + money(cap(f)));
   }
   if(act === 'recTrig'){
     const f = S.funds.find(function(x){ return x.id === +b.dataset.id; }); if(!f) return;
@@ -1092,9 +1247,13 @@ document.addEventListener('click', function(e){
   }
 });
 document.getElementById('fAdd').addEventListener('click', function(){
-  S.funds.push({id:S.nextId++, name:'Новый фонд', goal:0, quota:0, value:0, base:0, cycle:1, spent:0, reserve:false});
+  let mx = 0;
+  for(const x of S.funds) if(x.id > mx) mx = x.id;
+  if(!(S.nextId > mx)) S.nextId = mx + 1;
+  S.funds.push({id: S.nextId++, name: 'Новый фонд', goal: 0, quota: 0, ticker: '', qty: 0, price: 0, value: 0, base: 0, cycle: 1, spent: 0, reserve: false});
   save(); renderAll(); toast('Фонд добавлен — заполните его в настройках');
 });
+document.getElementById('updPrices').addEventListener('click', function(){ updatePrices(false); });
 document.getElementById('tAdd').addEventListener('click', function(){
   const n = S.triggers.length;
   S.triggers.push({dd: -(n+1)*10, q: 0});
@@ -1103,15 +1262,35 @@ document.getElementById('tAdd').addEventListener('click', function(){
 document.getElementById('jAdd').addEventListener('click', function(){
   const f = S.funds.find(function(x){ return x.id === +document.getElementById('jFund').value; });
   if(!f) return;
-  const amount = num(document.getElementById('jAmt').value);
   const isTrig = document.getElementById('jTrig').checked;
   const act = document.getElementById('jAct').value;
   const d = document.getElementById('jDate').value || today();
-  if(!(amount > 0)){ toast('Введите сумму'); return; }
-  if(act === 'buy'){ if(isTrig) applyTrigBuy(f, amount, d); else applyBuy(f, amount, d, false); }
-  else if(act === 'sell') applySell(f, amount, d);
-  else applyBuy(f, amount, d, false, 'topup');
-  save(); renderAll(); toast('Операция записана: ' + f.name + ' · ' + money(amount));
+  if(act === 'topup'){
+    const amount = num(document.getElementById('jAmt').value);
+    if(!(amount > 0)){ toast('Введите сумму'); return; }
+    applyBuy(f, amount, d, false, 'topup');
+  }
+  else if(!(f.price > 0)){
+    const amount = num(document.getElementById('jAmt').value);
+    if(!(amount > 0)){ toast('У фонда нет цены пая — запишите операцию суммой'); return; }
+    if(act === 'buy'){ if(isTrig) applyTrigBuy(f, amount, d); else applyBuy(f, amount, d, false); }
+    else applySell(f, amount, d);
+  }
+  else {
+    const qty = num(document.getElementById('jQty').value);
+    const price = num(document.getElementById('jPrice').value) || f.price;
+    if(!(qty > 0) || !(price > 0)){ toast('Укажите паи и цену'); return; }
+    if(act === 'sell' && qty > f.qty + 1e-9){ toast('У фонда только ' + fmtIn(f.qty) + ' паёв'); return; }
+    const amount = Math.round(qty*price);
+    if(!(amount > 0)){ toast('Сумма должна быть больше нуля'); return; }
+    if(isTrig) applyTrigBuy(f, amount, d, {qty: qty, price: price});
+    else if(act === 'buy') applyBuy(f, amount, d, false, 'buy', {qty: qty, price: price});
+    else applySellQty(f, qty, price, d);
+  }
+  document.getElementById('jQty').value = '';
+  document.getElementById('jPrice').value = '';
+  document.getElementById('jAmt').value = '';
+  save(); renderAll(); updateJSum(); toast('Операция записана: ' + f.name);
 });
 document.getElementById('resetBtn').addEventListener('click', function(){
   if(!confirm('Сбросить всё к исходному состоянию?\n\nПозиции, журнал, циклы и паузы будут удалены. Если данные нужны — сначала сделайте экспорт.')) return;
@@ -1149,6 +1328,8 @@ document.getElementById('impFile').addEventListener('change', function(e){
 window.addEventListener('resize', drawCharts);
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js'); }
 load(); save(); renderAll();
+updatePrices(true);
+setInterval(function(){ updatePrices(true); }, 15*60*1000);
 </script>
 </body>
 </html>
