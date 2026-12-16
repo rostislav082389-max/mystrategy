@@ -91,7 +91,7 @@ input[type=checkbox]{width:19px;height:19px;accent-color:var(--accent)}
 <body>
 <header id="hdr">
   <div class="hdr-top">
-    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель<span class="tag" style="background:rgba(255,255,255,.18);color:#fff">v74</span></span>
+    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель<span class="tag" style="background:rgba(255,255,255,.18);color:#fff">v75</span></span>
     <span id="chipDate"></span>
   </div>
   <div class="hdr-total"><span class="lbl">Стоимость портфеля (с денежными средствами)</span><span id="totalBig">0 ₽</span></div>
@@ -263,6 +263,7 @@ function fundDefaults(f){
     const boughtUnits = (f.price > 0 && (f.spent||0) > 0)? Math.round(f.spent/f.price) : 0;
     f.unitsLeft = Math.max(0, u - boughtUnits);
   }
+  if(!((f.base||0) > EPS) && cap(f) > EPS && !(f.bw > EPS)) f.base = cap(f);
   return f;
 }
 function fundDefaultsAll(d){ (d.funds||[]).forEach(fundDefaults); return d; }
@@ -420,6 +421,7 @@ function quotaRub(f){ return (f.quota||0)/100 * poolRub(); }
 function fullShare(f){ let s = 0; for(const t of trigList(f)) s += (t.q||0); return s; }
 function allLevelsFired(f){ return cumShare(f) >= fullShare(f) - EPS; }
 function rebuildFired(f, fresh){
+  if(!((f.base||0) > EPS)){ f.firedLv = []; f.fired = 0; f.unitsLeft = 0; return false; }
   const dd = drawdown(f)*100; const qRub = quotaRub(f);
   const prev = Array.isArray(f.firedLv)? f.firedLv : [];
   const lv = [];
@@ -518,7 +520,9 @@ function applyBuyUnits(f, units, price, d, act, trig){
   const snap = snapOf(f);
   let usedCash = 0;
   if(act !== 'topup' && S.cash > 0){ usedCash = Math.min(amount, S.cash); S.cash = Math.round(S.cash - usedCash); }
+  const initBase = !((f.base||0) > EPS);
   cashInUnits(f, units, price, trig === true);
+  if(initBase && cap(f) > EPS){ f.base = cap(f); f.bw = 0; }
   let pauseSet = false;
   if(trig && !f.reserve){
     const leftAfter = targetRub(f);
@@ -537,8 +541,9 @@ function applyBuyAmount(f, amount, d, act, trig){
   const snap = snapOf(f);
   let usedCash = 0;
   if(act !== 'topup' && S.cash > 0){ usedCash = Math.min(amount, S.cash); S.cash = Math.round(S.cash - usedCash); }
+  const initBase = !((f.base||0) > EPS);
   f.value = Math.max(0, (f.value||0) + amount); f.bw = (f.bw||0) + amount;
-  if(trig){ f.bought = (f.bought||0) + amount; f.spent = (f.spent||0) + amount; }
+  if(initBase){ f.base = f.value; f.bw = 0; }
   let pauseSet = false;
   if(trig && !f.reserve){
     const leftAfter = targetRub(f);
