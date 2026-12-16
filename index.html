@@ -91,7 +91,7 @@ input[type=checkbox]{width:19px;height:19px;accent-color:var(--accent)}
 <body>
 <header id="hdr">
   <div class="hdr-top">
-    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель<span class="tag" style="background:rgba(255,255,255,.18);color:#fff">v75</span></span>
+    <span class="brand"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="#fff"/><path d="M14 2a9 9 0 0 1 8 8h-8z" fill="#9db9ff"/></svg>Портфель<span class="tag" style="background:rgba(255,255,255,.18);color:#fff">v76</span></span>
     <span id="chipDate"></span>
   </div>
   <div class="hdr-total"><span class="lbl">Стоимость портфеля (с денежными средствами)</span><span id="totalBig">0 ₽</span></div>
@@ -850,7 +850,7 @@ function renderContrib(){
           for(let i = 0; i < rem.length; i++){ if(rem[i] > 0 && (mi < 0 || rem[i] > rem[mi])) mi = i; }
           if(mi < 0) break;
           const add = Math.min(rem[mi], left);
-          CSNAP[mi].alloc += add; rem[i] -= add; left -= add;
+          CSNAP[mi].alloc += add; rem[mi] -= add; left -= add;
         }
       }
       if(left > 0){
