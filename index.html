@@ -122,9 +122,9 @@ input[type=checkbox]{width:19px;height:19px;accent-color:var(--accent)}
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".18"/><path d="M12 7.5v9M7.5 12h9" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></span>Планировщик взноса</h2>
     <div class="row">
       <label class="f">Сумма взноса, ₽<input id="cAmt" class="inp wide" inputmode="decimal" placeholder="0"></label>
-      <label class="f">В резерв, %<input id="cRes" class="inp" inputmode="decimal"></label>
+      <label class="f">В резерв, %<span style="display:flex;gap:6px"><input id="cRes" class="inp" inputmode="decimal"><button class="btn sec" id="cResAuto" style="padding:6px 10px;font-size:12px">Авто</button></span></label>
     </div>
-    <p class="hint">Сначала внесите всю сумму на брокерский счёт (первая строка плана) — деньги зачислятся в «Денежные средства». Дальше план показывает одну строку на каждый актив — сколько всего внести: безусловная доля резерва уже включена в его строку. Остаток заполняет дефициты всех активов — не выше каждого; излишек распределяется по целевым долям портфеля. Покупки списываются со счёта; кнопка «→ Журнал» переносит операцию в форму журнала, вы проверяете и записываете.</p>
+    <p class="hint">Сначала внесите всю сумму на брокерский счёт (первая строка плана) — деньги зачислятся в «Денежные средства». Доля в резерв рассчитывается автоматически: приложение добирает резерв до целевой доли плюс надбавка из настроек (по умолчанию +5%) — так взнос не оседает мёртвым грузом сверх плана. Если вписать процент вручную — будет использован он, кнопка «Авто» вернёт расчёт. Остаток заполняет дефициты всех активов — не выше каждого; излишек распределяется по целевым долям портфеля. Покупки списываются со счёта; кнопка «→ Журнал» переносит операцию в форму журнала, вы проверяете и записываете.</p>
     <div class="sumline">Безусловно в резерв: <b id="cResSum">0 ₽</b> &nbsp;·&nbsp; Распределяется по активам: <b id="cRestSum">0 ₽</b></div>
     <div id="cPlan"></div>
   </div>
@@ -204,7 +204,8 @@ input[type=checkbox]{width:19px;height:19px;accent-color:var(--accent)}
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="8" r="2.3" fill="currentColor"/><circle cx="15" cy="16" r="2.3" fill="currentColor"/></svg></span>Прочие настройки</h2>
     <div class="row">
       <label class="f">Пауза после цикла, дней<input id="sPause" class="inp" inputmode="numeric"></label>
-      <label class="f">Взнос в резерв, %<input id="sResShare" class="inp" inputmode="numeric"></label>
+      <label class="f">Ручной % взноса в резерв<input id="sResShare" class="inp" inputmode="numeric"></label>
+      <label class="f">Надбавка резерва при взносе, %<input id="sResOver" class="inp" inputmode="numeric"></label>
     </div>
     <label style="display:flex;align-items:center;gap:9px;margin-top:10px;font-size:13px;color:var(--ink)"><input type="checkbox" id="sSkipDD" style="width:18px;height:18px;accent-color:#3b6ef5"> Не докупать ребалансом активы в просадке — их закрывают триггеры и взносы</label>
     <label style="display:flex;align-items:center;gap:9px;margin-top:8px;font-size:13px;color:var(--ink)"><input type="checkbox" id="sLiveQuota" style="width:18px;height:18px;accent-color:#3b6ef5"> Докупать сработавшие триггеры при пополнении резерва</label>
@@ -281,7 +282,7 @@ function migrateOld(d){
   return d;
 }
 function freshS(){
-  return {funds: defaultFunds(), triggers: [{dd:-10,q:10},{dd:-20,q:20},{dd:-30,q:30},{dd:-50,q:40}], pauseDays: 14, pause: {}, contribReserveShare: 50, journal: [], nextId: 5, cash: 0, skipRebDrawdown: true, liveQuota: false};
+  return {funds: defaultFunds(), triggers: [{dd:-10,q:10},{dd:-20,q:20},{dd:-30,q:30},{dd:-50,q:40}], pauseDays: 14, pause: {}, contribReserveShare: 50, reserveOver: 5, journal: [], nextId: 5, cash: 0, skipRebDrawdown: true, liveQuota: false};
 }
 function stampJournalNames(){
   for(const j of S.journal){
@@ -681,7 +682,7 @@ function undoEntry(j, idx){
     return;
   }
 }
-let FTSEL = null; let CKEY = null, CSNAP = null;
+let FTSEL = null; let CKEY = null, CSNAP = null; let CRES_MANUAL = false;
 function fundsSig(){
   return S.funds.map(function(f){ return f.id + ':' + (f.goal||0) + ':' + (f.price||0); }).join('|');
 }
@@ -811,10 +812,23 @@ function drawBars(cv){
   items.forEach(function(it){ blg += '<span class="lg"><i style="background:' + it.c + '"></i>' + esc(it.n) + ' · ' + (it.dev >= 0? '+':'') + fnum(it.dev,1) + ' п.п.</span>'; });
   document.getElementById('barsLegend').innerHTML = blg;
 }
+function autoReserveShare(amt){
+  const res = reserveFund();
+  if(!res || !(amt > 0)) return 0;
+  const over = num(S.reserveOver) || 0;
+  const g = ((res.goal||0) + over)/100;
+  if(g <= 0) return 0;
+  const F = fundsOnly();
+  let X = g*(F + amt) - cap(res);
+  X = Math.max(0, Math.min(X, amt));
+  return X/amt*100;
+}
 function renderContrib(){
   const cAmt = document.getElementById('cAmt'); if(!cAmt) return;
-  document.getElementById('cRes').value = fmtIn(S.contribReserveShare);
+  const cRes = document.getElementById('cRes');
   const amt = Math.round(num(cAmt.value));
+  if(CRES_MANUAL && cRes.value.trim() !== ''){ S.contribReserveShare = num(cRes.value); }
+  else { S.contribReserveShare = autoReserveShare(amt); cRes.value = fmtIn(S.contribReserveShare); }
   const reservePart = Math.round(amt * S.contribReserveShare/100);
   const rest = amt - reservePart;
   document.getElementById('cResSum').textContent = money(reservePart);
@@ -1047,6 +1061,8 @@ function renderSettings(){
   }
   document.getElementById('sPause').value = fmtIn(S.pauseDays);
   document.getElementById('sResShare').value = fmtIn(S.contribReserveShare);
+  const sro = document.getElementById('sResOver');
+  if(sro) sro.value = fmtIn(S.reserveOver == null? 5 : S.reserveOver);
   const ddCb = document.getElementById('sSkipDD'); if(ddCb) ddCb.checked = S.skipRebDrawdown !== false;
   const lqCb = document.getElementById('sLiveQuota'); if(lqCb) lqCb.checked = S.liveQuota === true;
   const cb = document.getElementById('cashBal'); if(cb) cb.value = fmtIn(S.cash||0);
@@ -1191,7 +1207,8 @@ document.getElementById('pbody').addEventListener('change', function(e){
   save(); renderAll();
 });
 document.getElementById('cAmt').addEventListener('input', renderContrib);
-document.getElementById('cRes').addEventListener('input', function(){ S.contribReserveShare = num(this.value); save(); renderContrib(); });
+document.getElementById('cRes').addEventListener('input', function(){ CRES_MANUAL = true; S.contribReserveShare = num(this.value); save(); renderContrib(); });
+document.getElementById('cResAuto').addEventListener('click', function(){ CRES_MANUAL = false; document.getElementById('cRes').value = ''; save(); renderContrib(); toast('Доля резерва пересчитана автоматически'); });
 const setSec = document.getElementById('tab-set');
 setSec.addEventListener('input', function(e){
   const el = e.target; const di = el.dataset;
@@ -1235,6 +1252,7 @@ setSec.addEventListener('input', function(e){
   }
   if(el.id === 'sPause'){ S.pauseDays = num(el.value) || 14; save(); }
   if(el.id === 'sResShare'){ S.contribReserveShare = num(el.value); save(); }
+  if(el.id === 'sResOver'){ S.reserveOver = num(el.value); save(); renderContrib(); }
 });
 function renderFTSum(){
   const f = S.funds.find(function(x){ return x.id === FTSEL; });
